@@ -45,7 +45,7 @@ https://github.com/user-attachments/assets/f3300a23-b653-4504-aaa0-9110bd1b1c41
 
 ## Interface & Controls
 
-###. Lyrics
+### Lyrics
 
 * **Music / Browse...**: Choose a file (`.flac`, `.mp3`, `.wav`, `.m4a`, `.ogg`, etc.). If **Save to** is empty, it saves the video as `<song>_lyric_video.mp4` in the folder.
 
@@ -109,6 +109,6 @@ python pasteandsing.py --cli song.flac lyrics.lrc output.mp4 --ratio 9:16 --dark
 
 ```
 
-##. Assets
+## Assets
 
 * The included font is **Inter Bold** (SIL Open Font License. See `fonts/Inter-LICENSE.txt`).
