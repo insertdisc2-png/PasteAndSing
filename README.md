@@ -1,3 +1,5 @@
+<img width="1280" height="320" alt="PAS Banner" src="https://github.com/user-attachments/assets/0f9ead0e-1c81-40c8-aa7d-e7c7884d5f1b" />
+
 # PasteAndSing
 
 A desktop tool to create lyric videos, inspired by **Apple Music Sing**. It shows word-by-word highlights, scrolling of lyrics and a progressive blur on lines that are not active.
