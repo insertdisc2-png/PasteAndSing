@@ -4,7 +4,7 @@ A desktop tool to create lyric videos, inspired by **Apple Music Sing**. It show
 
 ## Demo
 
-### 1. Square (`1:1`) — Enhanced Karaoke LRC
+### 1. Square (`1:1` with custom font) — Enhanced Karaoke LRC
 *Track: "I'll Do It" — Heidi Montag*
 
 https://github.com/user-attachments/assets/2a38e245-6a1f-48af-b548-0f1c7c563066
