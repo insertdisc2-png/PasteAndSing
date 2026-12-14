@@ -65,7 +65,7 @@ https://github.com/user-attachments/assets/f3300a23-b653-4504-aaa0-9110bd1b1c41
 
 * **Aspect Ratio**: Choose `1:1` (1080×1080 square), `9:16` (1080×1920 for Stories/Reels) or `16:9` (1920×1080 widescreen).
 
-* **Theme**: Pick between **Light** ( background, black text) or **Dark** (black background, white text).
+* **Theme**: Pick between **Light** (light background, black text) or **Dark** (black background, white text).
 
 * **FPS**: Set the frame rate to `24`, `30` or `60`. `30` Is smooth for videos. `60` Makes the video smoother. Takes longer to render and makes the file bigger.
 
