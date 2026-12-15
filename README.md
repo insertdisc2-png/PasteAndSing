@@ -95,7 +95,7 @@ https://github.com/user-attachments/assets/f3300a23-b653-4504-aaa0-9110bd1b1c41
 
 ## Tutorial
 
-* Don't know how to use it? [Click here for the video tutorial](https://www.tiktok.com/@mi_rai_1/video/7719524785872538887?is_from_webapp=1&sender_device=pc).
+* Don't know how to use it? [Click here for the video tutorial](https://www.tiktok.com/@mi_rai_1/video/7719524785872538887).
 
 ## Run from Source
 
