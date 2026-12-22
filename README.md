@@ -92,6 +92,19 @@ https://github.com/user-attachments/assets/d2110b3a-e354-42c3-bf9d-db46255ba408
 - **Create Video / Cancel**: Start the rendering process. Clicking **Cancel** stops it right away and removes the incomplete file.
 - **Progress Bar & Log**: Shows how much is done, the status (e.g., `Ready.`, `Processing...`, `Rendering frame X/Y`, `Done:`, `Cancelled.`, `Failed.`), and any errors that happen.
 
+## Performance & Export Time
+
+If it takes a while to export, or you’re stuck at the 'preparing background sequence' stage and all of a sudden your PC’s fans kick in - don’t worry! As the video is rendered frame by frame using CPU based encoding (libx264) then the performance does depend on what you’ve set up:
+
+* The resolution (e.g. `16:9` 1080p) and fps (`60`) means there is much more work to do compared to `1:1` at `30fps`.
+
+* When adding in multiple images/videos and using **Crossfade**, or **Bg blur** / **Fit + Blur Fill**, then FFmpeg does a lot of pre-processing prior to the actual lyric render.
+
+* **Single Line (word fade-in)** does use some form of sub-pixel interpolation to make the words move more smoothly, so this is a little bit more work.
+
+> [!TIP]
+> **For fast exports or a quick preview**, lower the fps down to 30, avoid the heavy blurs/crossfades when testing and use **Render from sec … to …** to export a short clip before doing the whole song.
+
 ## Tutorial
 
 - Don't know how to use it? [Click here for the video tutorial](https://www.tiktok.com/@mi_rai_1/video/7719524785872538887).
