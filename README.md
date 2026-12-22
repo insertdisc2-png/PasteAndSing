@@ -48,7 +48,7 @@ https://github.com/user-attachments/assets/d2110b3a-e354-42c3-bf9d-db46255ba408
 
 ### UI
 
-<img width="960" height="850" alt="PasteAndSing_crop" src="[https://github.com/user-attachments/assets/62d38d70-2c55-4594-9d7c-78e95c68e057](https://github.com/user-attachments/assets/62d38d70-2c55-4594-9d7c-78e95c68e057)" />
+<img width="960" height="850" alt="PasteAndSing_crop" src="https://github.com/user-attachments/assets/506b582e-5aff-49e5-8052-0adbe38e1d10" />
 
 ### Lyrics
 
