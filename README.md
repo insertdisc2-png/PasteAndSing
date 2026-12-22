@@ -21,10 +21,11 @@ A desktop tool to create lyric videos, inspired by **Apple Music Sing**. It show
 
 [https://github.com/user-attachments/assets/f3300a23-b653-4504-aaa0-9110bd1b1c41](https://github.com/user-attachments/assets/f3300a23-b653-4504-aaa0-9110bd1b1c41)
 
-### 4. Square (`1:1`, 60 FPS) — Single Line (word fade-in)
-*Track: "FREAKED OUT" — Fat Papi*
+### 4. Landscape (`16:9`, 60 FPS) — Single Line (word fade-in)
+*Track: "I Really Want to Stay at Your House" - Rosa Walton*
+(For all the Cyberpunk: Edgerunners fellas, be careful with this demo👀)
 
-[https://github.com/user-attachments/assets/9d183746-468a-420d-9e5e-ad3db3fb0b86](https://github.com/user-attachments/assets/9d183746-468a-420d-9e5e-ad3db3fb0b86)
+https://github.com/user-attachments/assets/d2110b3a-e354-42c3-bf9d-db46255ba408
 
 ## Quick Start (Windows)
 
