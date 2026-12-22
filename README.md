@@ -21,6 +21,11 @@ https://github.com/user-attachments/assets/7d22a85b-b894-45b9-9d90-067a8a91ea64
 
 https://github.com/user-attachments/assets/f3300a23-b653-4504-aaa0-9110bd1b1c41
 
+### 4. Square (`1:1`, 60 FPS) — Single-line Word Reveal
+*Track: "FREAKED OUT" — Fat Papi*
+
+https://github.com/user-attachments/assets/9d183746-468a-420d-9e5e-ad3db3fb0b86
+
 ## Quick Start (Windows)
 
 1. Get `PasteAndSing.exe` from the [**Releases**](../../releases) page.
@@ -49,50 +54,75 @@ https://github.com/user-attachments/assets/f3300a23-b653-4504-aaa0-9110bd1b1c41
 
 ### UI
 
-<img width="920" height="830" alt="pasteandsing_cropped" src="https://github.com/user-attachments/assets/1c09980f-f3d2-458e-a954-76c9215b4d44" />
+<img width="960" height="850" alt="PasteAndSing_crop" src="https://github.com/user-attachments/assets/62d38d70-2c55-4594-9d7c-78e95c68e057" />
 
 ### Lyrics
 
-* **Music / Browse...**: Choose a file (`.flac`, `.mp3`, `.wav`, `.m4a`, `.ogg`, etc.). If **Save to** is empty, it saves the video as `<song>_lyric_video.mp4` in the folder.
+- **Music / Browse...**: Choose a file (`.flac`, `.mp3`, `.wav`, `.m4a`, `.ogg`, etc.). If **Save to** is empty, it saves the video as `<song>_lyric_video.mp4` in the folder.
 
-* **Lyrics Box**: Paste word-by-word Enhanced LRC (`<00:12.50>word<00:12.90>`) or line-by-line plain LRC (`[00:12.50] line`). You can mix both formats.
+- **Lyrics Box**: Paste word-by-word Enhanced LRC (`<00:12.50>word<00:12.90>`) or line-by-line plain LRC (`[00:12.50] line`). You can mix both formats.
 
-* **Open.lrc file**: Load lyrics from an `.lrc` or `.txt` file.
+- **Open.lrc file**: Load lyrics from an `.lrc` or `.txt` file.
 
-* **Paste from clipboard**: Replace the lyrics with whats in your clipboard.
+- **Paste from clipboard**: Replace the lyrics with whats in your clipboard.
 
-* **Clear**: Remove all text from the lyrics box.
+- **Clear**: Remove all text from the lyrics box.
 
-* **Check lyrics**: Check the LRC format without making a video. It shows lines, karaoke vs plain and the start and end time in the log.
+- **Check lyrics**: Check the LRC format without making a video. It shows lines, karaoke vs plain and the start and end time in the log.
 
 ### Settings
 
-* **Aspect Ratio**: Choose `1:1` (1080×1080 square), `9:16` (1080×1920 for Stories/Reels) or `16:9` (1920×1080 widescreen).
+- **Aspect Ratio**: Choose `1:1` (1080×1080 square), `9:16` (1080×1920 for Stories/Reels) or `16:9` (1920×1080 widescreen).
 
-* **Theme**: Pick between **Light** (light background, black text) or **Dark** (black background, white text).
+- **Theme**: Pick between **Light** (light background, black text) or **Dark** (black background, white text).
 
-* **FPS**: Set the frame rate to `24`, `30` or `60`. `30` Is smooth for videos. `60` Makes the video smoother. Takes longer to render and makes the file bigger.
+- **FPS**: Set the frame rate to `24`, `30` or `60`. `30` Is smooth for videos. `60` Makes the video smoother. Takes longer to render and makes the file bigger.
 
-* **Font size**: Leave at `0` for sizing or type a number like `70` or `100` to set a custom size.
+- **Lyric style**: Choose the lyric visual style between **Apple Style (scroll + blur)**, **Single-line Word Reveal**, or **Single-line Karaoke**.
 
-* **Font / Browse...**: Pick a `.ttf` or `.otf` font.. Leave it blank to use the built-in **Inter Bold** font. If characters show as boxes (like with -Latin scripts), clear this field or pick a font that supports that language.
+- **Font size**: Leave at `0` for sizing or type a number like `70` or `100` to set a custom size.
 
-* **Censor profanity**: Hides profanity (like `f*ck`, `a**`, etc.) visually without changing the timing.
+- **Font / Browse...**: Pick a `.ttf` or `.otf` font.. Leave it blank to use the built-in **Inter Bold** font. If characters show as boxes (like with -Latin scripts), clear this field or pick a font that supports that language.
 
-* **Stop [N] seconds after line**: Check this to end the video `N` seconds after the last lyric appears. Unchecked means the video lasts the length of the audio.
+- **Font style**: Pick a named style when using a variable font. Shows `N/A (static font)` and stays disabled if a static font is used.
 
-* **Audio fade-out (sec)**: Sets a fade-out at the end of the video (`0` means no fade).
+- **Censor profanity**: Hides profanity (like `f*ck`, `a**`, etc.) visually without changing the timing.
 
-* **Render from sec / to**: Render a part of the track. Leave blank to render the file.
+- **Stop [N] seconds after line**: Check this to end the video `N` seconds after the last lyric appears. Unchecked means the video lasts the length of the audio.
+
+- **Audio fade-out (sec)**: Sets a fade-out at the end of the video (`0` means no fade).
+
+- **Render from sec / to**: Render a part of the track. Leave blank to render the file.
+
+### Custom Background
+
+- **Add media...**: Optional. Add photo or video files to the background playlist (when media is added, **Theme** controls text color only). Leaving the list empty keeps the other background controls disabled and uses the solid theme background.
+
+- **Remove / Move Up / Move Down / Clear all**: Delete the selected item, reorder media in the playlist, or clear all items from the list.
+
+- **Sec / item**: Set how many seconds each item stays on screen (default `5`).
+
+- **Fade**: Choose the transition style between background items (`None`, `Single (fade-in once)`, `Multiple`, or `Crossfade`).
+
+- **Fade (sec)**: Set the duration of the fade transition in seconds (default `0.8`).
+
+- **Crop**: Choose how media fits the aspect ratio (`Fit`, `Full (Center)`, or `Stretch`).
+
+- **Bg dim (%)**: Darken the background by a percentage (`0` means no dimming) so lyrics stay readable.
+
+- **Bg blur**: Apply blur to the custom background (`0` means no blur).
+
+- **Text outline (px)**: Add an outline around the lyrics in pixels (`0` means no outline) for extra contrast.
+
+- **Outline color**: Choose the color of the text outline (default `Auto (contrast)`).
 
 ### Output & Rendering
 
-* **Save to / Save as...**: Choose where to save the video and what to name it.
+- **Save to / Save as...**: Choose where to save the video and what to name it.
 
-* **Create Video / Cancel**: Start the rendering process. Clicking **Cancel** stops it away and removes the incomplete file.
+- **Create Video / Cancel**: Start the rendering process. Clicking **Cancel** stops it away and removes the incomplete file.
 
-* **Progress Bar & Log**: Shows how much is done, the status (``) and any errors that happen.
-
+- **Progress Bar & Log**: Shows how much is done, the status (``) and any errors that happen.
 ## Tutorial
 
 * Don't know how to use it? [Click here for the video tutorial](https://www.tiktok.com/@mi_rai_1/video/7719524785872538887).
