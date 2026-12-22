@@ -444,11 +444,38 @@ def ease(x):
     return x * x * (3 - 2 * x)
 
 
+def ease_in_out_quint(x):
+    x = min(max(x, 0.0), 1.0)
+    if x < 0.5:
+        return 16.0 * (x ** 5)
+    t = -2.0 * x + 2.0
+    return 1.0 - (t ** 5) / 2.0
+
+
+def shift_subpix_x(arr, frac):
+    if arr is None or frac <= 1e-4:
+        return arr
+    out = np.empty_like(arr)
+    out[:, 0] = arr[:, 0] * (1.0 - frac)
+    out[:, 1:] = arr[:, 1:] * (1.0 - frac) + arr[:, :-1] * frac
+    return out
+
+
+def shift_subpix_y(arr, frac):
+    if arr is None or frac <= 1e-4:
+        return arr
+    out = np.empty_like(arr)
+    out[0, :] = arr[0, :] * (1.0 - frac)
+    out[1:, :] = arr[1:, :] * (1.0 - frac) + arr[:-1, :] * frac
+    return out
+
+
 class Renderer:
     LEAD = 0.35
     TRANS = 0.65
-    WORD_FADE = 0.22
+    WORD_FADE = 0.34
     PRE_SHOW = 0.35
+    WORD_RISE = 14.0
 
     def __init__(
         self,
@@ -598,16 +625,18 @@ class Renderer:
                 ln["img_s"] = (np.asarray(img_s, dtype=np.float32) / 255.0) if img_s is not None else None
                 ln["rows"] = row_info
             else:
-                word_items = []
+                row_items = []
                 for r, widx in enumerate(rows):
                     rtext = " ".join(wtexts[i] for i in widx)
                     rw = font.getlength(rtext)
                     rx = (W - rw) / 2.0
                     y_text = pad + r * line_h
+                    wlist = []
                     prefix = ""
                     for n, wi in enumerate(widx):
-                        if n > 0:
-                            prefix += " "
+                        sep = " " if n > 0 else ""
+                        sep_w = font.getlength(sep) if sep else 0.0
+                        prefix += sep
                         wtxt = wtexts[wi]
                         wx = rx + font.getlength(prefix)
                         ww = font.getlength(wtxt)
@@ -633,17 +662,19 @@ class Renderer:
                             )
                         w_start = ln["words"][wi][0]["start"]
                         w_end = ln["words"][wi][-1]["end"]
-                        word_items.append({
+                        wlist.append({
                             "x0": box_x0,
                             "y0": box_y0,
                             "x1": box_x0 + bw,
                             "y1": box_y0 + bh,
+                            "adv": ww + sep_w,
                             "f": np.asarray(w_f, dtype=np.float32) / 255.0,
                             "s": (np.asarray(w_s, dtype=np.float32) / 255.0) if w_s is not None else None,
                             "start": w_start,
                             "end": w_end,
                         })
-                ln["word_items"] = word_items
+                    row_items.append({"rx": rx, "rw": rw, "words": wlist})
+                ln["row_items"] = row_items
 
     def _build_single_windows(self):
         groups = []
@@ -881,36 +912,65 @@ class Renderer:
                             reg = canvas[ys:ye]
                             reg += (self.fg - reg) * (cov_f * op)
                     else:
-                        for wi in ln["word_items"]:
-                            if t < wi["start"]:
+                        for row in ln["row_items"]:
+                            wlist = row["words"]
+                            cur_w = 0.0
+                            for wi in wlist:
+                                if t >= wi["start"]:
+                                    p_w = ease_in_out_quint((t - wi["start"]) / self.WORD_FADE)
+                                    cur_w += p_w * wi["adv"]
+                            if cur_w <= 1e-4:
                                 continue
-                            w_alpha = ease((t - wi["start"]) / self.WORD_FADE) * g_alpha
-                            if w_alpha <= 1e-4:
-                                continue
-                            wy0 = top + wi["y0"]
-                            wy1 = top + wi["y1"]
-                            wys, wye = max(0, wy0), min(H, wy1)
-                            if wye <= wys:
-                                continue
-                            wa, wb = wys - wy0, wye - wy0
-                            wx0, wx1 = wi["x0"], wi["x1"]
-                            cov_f = wi["f"][wa:wb]
-                            if self.use_rgba:
-                                self._blend_rgba_region(
-                                    lum_buf[wys:wye, wx0:wx1],
-                                    a_buf[wys:wye, wx0:wx1],
-                                    cov_f,
-                                    wi["s"][wa:wb],
-                                    w_alpha,
-                                )
-                            elif self.alpha_only:
-                                a_src = cov_f * w_alpha
-                                reg = canvas[wys:wye, wx0:wx1]
-                                reg *= (1.0 - a_src)
-                                reg += a_src
-                            else:
-                                reg = canvas[wys:wye, wx0:wx1]
-                                reg += (self.fg - reg) * (cov_f * w_alpha)
+
+                            dx_f = (W - cur_w) / 2.0 - row["rx"]
+                            dx_i = int(np.floor(dx_f))
+                            dx_frac = dx_f - dx_i
+
+                            for wi in wlist:
+                                if t < wi["start"]:
+                                    continue
+                                raw_p = (t - wi["start"]) / self.WORD_FADE
+                                p_pos = ease_in_out_quint(raw_p)
+                                p_alpha = ease(min(raw_p * 1.35, 1.0))
+                                w_alpha = p_alpha * g_alpha
+                                if w_alpha <= 1e-4:
+                                    continue
+
+                                dy_f = (1.0 - p_pos) * self.WORD_RISE
+                                dy_i = int(np.floor(dy_f))
+                                dy_frac = dy_f - dy_i
+
+                                wx0_s = wi["x0"] + dx_i
+                                wx1_s = wi["x1"] + dx_i
+                                wy0_s = top + wi["y0"] + dy_i
+                                wy1_s = top + wi["y1"] + dy_i
+
+                                wxs, wxe = max(0, wx0_s), min(W, wx1_s)
+                                wys, wye = max(0, wy0_s), min(H, wy1_s)
+                                if wxe <= wxs or wye <= wys:
+                                    continue
+
+                                xa, xb = wxs - wx0_s, wxe - wx0_s
+                                wa, wb = wys - wy0_s, wye - wy0_s
+
+                                cov_f = shift_subpix_y(shift_subpix_x(wi["f"], dx_frac), dy_frac)[wa:wb, xa:xb]
+                                if self.use_rgba:
+                                    cov_s = shift_subpix_y(shift_subpix_x(wi["s"], dx_frac), dy_frac)[wa:wb, xa:xb]
+                                    self._blend_rgba_region(
+                                        lum_buf[wys:wye, wxs:wxe],
+                                        a_buf[wys:wye, wxs:wxe],
+                                        cov_f,
+                                        cov_s,
+                                        w_alpha,
+                                    )
+                                elif self.alpha_only:
+                                    a_src = cov_f * w_alpha
+                                    reg = canvas[wys:wye, wxs:wxe]
+                                    reg *= (1.0 - a_src)
+                                    reg += a_src
+                                else:
+                                    reg = canvas[wys:wye, wxs:wxe]
+                                    reg += (self.fg - reg) * (cov_f * w_alpha)
 
         if self.use_rgba:
             return self._pack_rgba(lum_buf, a_buf)
