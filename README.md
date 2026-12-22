@@ -21,7 +21,7 @@ A desktop tool to create lyric videos, inspired by **Apple Music Sing**. It show
 
 [https://github.com/user-attachments/assets/f3300a23-b653-4504-aaa0-9110bd1b1c41](https://github.com/user-attachments/assets/f3300a23-b653-4504-aaa0-9110bd1b1c41)
 
-### 4. Landscape (`16:9`, 60 FPS) — Single Line (word fade-in)
+### 4. Landscape (`16:9`, 60 FPS) — Single Line (word fade-in) with Custom Background (5 sec each)
 *Track: "I Really Want to Stay at Your House" - Rosa Walton*
 (For all the Cyberpunk: Edgerunners fellas, be careful with this demo👀)
 
