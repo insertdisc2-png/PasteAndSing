@@ -1,3 +1,5 @@
+
+https://github.com/user-attachments/assets/86c06011-5d3d-4465-bee2-8cbae3f44949
 <img width="1280" height="320" alt="PAS Banner" src="https://github.com/user-attachments/assets/04ba97c3-0fd2-492f-aef3-1a74eded092e" />
 
 # PasteAndSing
@@ -26,6 +28,11 @@ A desktop tool to create lyric videos, inspired by **Apple Music Sing**. It show
 (For all the Cyberpunk: Edgerunners fellas, be careful with this demo👀)
 
 https://github.com/user-attachments/assets/d2110b3a-e354-42c3-bf9d-db46255ba408
+
+### 5. Landscape (`16:9`, 60 FPS) — Single Line (word fade-in) with Custom Background (3.5s/item), Crossfade transition, Bg dim 2%, Bg blur 12, Text Outline (px) 3
+*Track: "IGNITE X ALONE PT II" - UNKNOWN (I can't find the original artist that make the remix)*
+
+https://github.com/user-attachments/assets/01d2e864-682a-4489-a554-64218600fd40
 
 ## Quick Start (Windows)
 
