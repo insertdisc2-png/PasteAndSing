@@ -1,5 +1,3 @@
-
-https://github.com/user-attachments/assets/86c06011-5d3d-4465-bee2-8cbae3f44949
 <img width="1280" height="320" alt="PAS Banner" src="https://github.com/user-attachments/assets/04ba97c3-0fd2-492f-aef3-1a74eded092e" />
 
 # PasteAndSing
@@ -55,7 +53,7 @@ https://github.com/user-attachments/assets/01d2e864-682a-4489-a554-64218600fd40
 
 ### UI
 
-<img width="960" height="850" alt="PasteAndSing_crop" src="https://github.com/user-attachments/assets/506b582e-5aff-49e5-8052-0adbe38e1d10" />
+<img width="960" height="880" alt="PasteAndSing_crop_2" src="https://github.com/user-attachments/assets/a54c9d99-afc9-4620-b51e-4ef670787d90" />
 
 ### Lyrics
 
@@ -65,6 +63,7 @@ https://github.com/user-attachments/assets/01d2e864-682a-4489-a554-64218600fd40
 - **Paste from clipboard**: Replace the lyrics with what's in your clipboard.
 - **Clear**: Remove all text from the lyrics box.
 - **Check lyrics**: Check the LRC format without making a video. It shows total lines, karaoke vs plain, start and end time, and any stripped prefixes in the log.
+- **Lyric Fade in/Out**: Added global `Lyric fade in (sec)` and `Lyric fade out (sec)` options in **Settings** that work across all lyric styles (`Apple Style`, `Single Line (word fade-in)`, and `Single Line (karaoke)`). On solid themes, lyrics fade to the background color (`white` for Light, `black` for Dark); on custom backgrounds, only the lyric alpha fades so the background stays visible.
 
 ### Settings
 
@@ -92,6 +91,7 @@ https://github.com/user-attachments/assets/01d2e864-682a-4489-a554-64218600fd40
 - **Bg blur**: Apply blur to the custom background (`0–40`, default `0` means no blur).
 - **Text outline (px)**: Add an outline around the lyrics in pixels (`0` means no outline) for extra contrast. Only active when custom background media is added.
 - **Outline color**: Choose the color of the text outline (`Auto (contrast)` [default], `Black`, or `White`).
+- **Background Fade in/out**: Added `Background fade in` and `Background fade out` checkboxes inside **Custom Background** (enabled only when media is added), using the duration set in `Fade (sec)`.
 
 ### Output & Rendering
 
