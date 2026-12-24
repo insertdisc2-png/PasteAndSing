@@ -349,16 +349,20 @@ def parse_lyrics_info(text):
         if not lead:
             continue
         stamps = [to_sec(*m) for m in STAMP.findall(lead.group(0))]
-        body = strip_prefixes(raw[lead.end():], prefixes)
+        lp = set()
+        body = strip_prefixes(raw[lead.end():], lp)
+        voice = next((v for v in ("v2", "bg", "v1") if v in lp), "v1")
         if TAG.search(body):
-            words, open_end = parse_enhanced(body, prefixes)
+            words, open_end = parse_enhanced(body, lp)
             if words:
+                voice = next((v for v in ("v2", "bg", "v1") if v in lp), voice)
                 entries.append({
                     "start": words[0][0]["start"],
                     "words": words,
                     "open_end": open_end,
                     "text": None,
                     "kind": "karaoke",
+                    "voice": voice,
                 })
         else:
             cleaned = body.strip()
@@ -368,7 +372,9 @@ def parse_lyrics_info(text):
                     "words": None,
                     "text": cleaned,
                     "kind": "plain",
+                    "voice": voice,
                 })
+        prefixes.update(lp)
     entries.sort(key=lambda e: e["start"])
 
     lines = []
@@ -402,6 +408,7 @@ def parse_lyrics_info(text):
             "end": words[-1][-1]["end"],
             "words": words,
             "kind": e["kind"],
+            "voice": e.get("voice", "v1"),
         })
     return lines, sorted(prefixes)
 
@@ -444,12 +451,10 @@ def ease(x):
     return x * x * (3 - 2 * x)
 
 
-def ease_in_out_quint(x):
+def ease_out_cubic(x):
     x = min(max(x, 0.0), 1.0)
-    if x < 0.5:
-        return 16.0 * (x ** 5)
-    t = -2.0 * x + 2.0
-    return 1.0 - (t ** 5) / 2.0
+    t = 1.0 - x
+    return 1.0 - (t ** 3)
 
 
 def shift_subpix_x(arr, frac):
@@ -461,21 +466,16 @@ def shift_subpix_x(arr, frac):
     return out
 
 
-def shift_subpix_y(arr, frac):
-    if arr is None or frac <= 1e-4:
-        return arr
-    out = np.empty_like(arr)
-    out[0, :] = arr[0, :] * (1.0 - frac)
-    out[1:, :] = arr[1:, :] * (1.0 - frac) + arr[:-1, :] * frac
-    return out
-
-
 class Renderer:
     LEAD = 0.35
     TRANS = 0.65
-    WORD_FADE = 0.34
+    WORD_FADE = 0.22       # Durasi fade-in opacity per kata (halus dengan smoothstep)
+    SHIFT_LEAD = 0.30      # Mulai buka ruang ~300ms sebelum kata baru muncul (glide kontinu antar kata)
+    SHIFT_DUR = 0.60       # Durasi smoothstep glide per kata (overlap halus, aman buat jeda panjang)
+    ROW_SHIFT_LEAD = 0.28  # Mulai angkat baris atas sebelum baris ke-2 (hasil wrap) muncul
+    ROW_SHIFT_DUR = 0.34   # Durasi transisi tinggi dinamis untuk baris yang kebungkus
+    LINE_GAP = 0.00        # Tanpa kedip putih kosong antar baris
     PRE_SHOW = 0.35
-    WORD_RISE = 14.0
 
     def __init__(
         self,
@@ -520,6 +520,13 @@ class Renderer:
         self.blur = [0, 3 * s, 5.5 * s, 8 * s]
         self.font = ImageFont.truetype(font_path, fs)
         self.font_style = apply_font_variation(self.font, font_style)
+        self.v2_scale = 0.52  # ~50-55% ukuran v1 seperti di video referensi
+        self.v2_alpha = 0.90  # putih lembut, tidak redup abu-abu
+        self.v2_gap = max(2, round(fs * 0.14))  # jarak rapat antara v1 dan v2
+        fs2 = max(12, round(fs * self.v2_scale))
+        self.font_v2 = ImageFont.truetype(font_path, fs2)
+        apply_font_variation(self.font_v2, font_style)
+        self.line_h_v2 = round(fs2 * 1.2)
         self.lines = lines
         self.starts = [ln["start"] for ln in lines]
 
@@ -530,8 +537,8 @@ class Renderer:
             self._layout_single()
             self._build_single_windows()
 
-    def _wrap_line(self, ln, maxw):
-        font = self.font
+    def _wrap_line(self, ln, maxw, font=None):
+        font = font or self.font
         wtexts = ["".join(s["text"] for s in w) for w in ln["words"]]
         rows, cur = [], []
         for wi in range(len(ln["words"])):
@@ -585,16 +592,20 @@ class Renderer:
             y_cursor += len(rows) * line_h + self.gap
 
     def _layout_single(self):
-        W, pad, line_h, font = self.W, self.pad, self.line_h, self.font
-        ox = self.outline_px
-        ov = self.overhang
+        W, pad, ov = self.W, self.pad, self.overhang
         maxw = W - 2 * self.margin
         for ln in self.lines:
-            wtexts, rows = self._wrap_line(ln, maxw)
+            is_v2 = ln.get("voice") == "v2"
+            font = self.font_v2 if is_v2 else self.font
+            line_h = self.line_h_v2 if is_v2 else self.line_h
+            ox = (max(1, round(self.outline_px * self.v2_scale)) if self.outline_px > 0 else 0) if is_v2 else self.outline_px
+            ln["alpha_mul"] = self.v2_alpha if is_v2 else 1.0
+            wtexts, rows = self._wrap_line(ln, maxw, font=font)
             block_h = len(rows) * line_h
             h = pad * 2 + block_h
             ln["h"] = h
             ln["block_h"] = block_h
+            ln["line_h"] = line_h
             if self.style == "single_karaoke":
                 img_f = Image.new("L", (W, h), 0)
                 df = ImageDraw.Draw(img_f)
@@ -633,14 +644,18 @@ class Renderer:
                     y_text = pad + r * line_h
                     wlist = []
                     prefix = ""
+                    prev_pw = 0.0
                     for n, wi in enumerate(widx):
-                        sep = " " if n > 0 else ""
-                        sep_w = font.getlength(sep) if sep else 0.0
-                        prefix += sep
+                        if n > 0:
+                            prefix += " "
                         wtxt = wtexts[wi]
                         wx = rx + font.getlength(prefix)
                         ww = font.getlength(wtxt)
                         prefix += wtxt
+                        cur_pw = font.getlength(prefix)
+                        dw = cur_pw - prev_pw
+                        prev_pw = cur_pw
+
                         box_x0 = max(0, int(np.floor(wx - ov)))
                         box_x1 = min(W, int(np.ceil(wx + ww + ov)))
                         box_y0 = max(0, int(np.floor(y_text - pad)))
@@ -667,7 +682,7 @@ class Renderer:
                             "y0": box_y0,
                             "x1": box_x0 + bw,
                             "y1": box_y0 + bh,
-                            "adv": ww + sep_w,
+                            "dw": dw,
                             "f": np.asarray(w_f, dtype=np.float32) / 255.0,
                             "s": (np.asarray(w_s, dtype=np.float32) / 255.0) if w_s is not None else None,
                             "start": w_start,
@@ -702,7 +717,10 @@ class Renderer:
                     vis_end = g_end + 1.8
                     fade_out = 0.45
                 else:
-                    vis_end = next_start
+                    if self.style == "single_fade" and (next_start - g_start) > 0.25:
+                        vis_end = next_start - self.LINE_GAP
+                    else:
+                        vis_end = next_start
                     fade_out = min(0.10, max(0.0, (vis_end - g_start) * 0.15))
             else:
                 if self.t_end is not None and self.t_end > g_end:
@@ -882,17 +900,38 @@ class Renderer:
                 g_alpha *= ease((active["vis_end"] - t) / active["fade_out"])
 
             if g_alpha > 1e-4:
-                glines = active["lines"]
-                total_h = sum(ln["block_h"] for ln in glines) + (len(glines) - 1) * self.gap
-                y_cur = (H - total_h) / 2.0
+                glines = sorted(active["lines"], key=lambda l: 1 if l.get("voice") == "v2" else 0)
+                gaps = [
+                    self.v2_gap if (glines[i + 1].get("voice") == "v2" and glines[i].get("voice") != "v2") else self.gap
+                    for i in range(len(glines) - 1)
+                ]
+                eff_hs = []
                 for ln in glines:
+                    if self.style == "single_karaoke":
+                        eff_hs.append(ln["block_h"])
+                    else:
+                        row_items = ln["row_items"]
+                        if not row_items:
+                            eff_hs.append(0.0)
+                        else:
+                            n_vis = 1.0
+                            for r_idx in range(1, len(row_items)):
+                                w_first = row_items[r_idx]["words"]
+                                if w_first:
+                                    t_r = w_first[0]["start"]
+                                    n_vis += ease((t - (t_r - self.ROW_SHIFT_LEAD)) / max(self.ROW_SHIFT_DUR, 1e-4))
+                            eff_hs.append(n_vis * ln["line_h"])
+                total_h = sum(eff_hs) + sum(gaps)
+                y_cur = (H - total_h) / 2.0
+                for li, ln in enumerate(glines):
                     top = int(round(y_cur)) - pad
                     h = ln["h"]
-                    y_cur += ln["block_h"] + self.gap
+                    y_cur += eff_hs[li] + (gaps[li] if li < len(gaps) else 0)
                     ys, ye = max(0, top), min(H, top + h)
                     if ye <= ys:
                         continue
                     a, b = ys - top, ye - top
+                    l_alpha = g_alpha * ln.get("alpha_mul", 1.0)
 
                     if self.style == "single_karaoke":
                         cov_f = ln["img_f"][a:b]
@@ -900,7 +939,7 @@ class Renderer:
                         mask = np.zeros((h, W), dtype=np.float32)
                         for y0, y1, segs in ln["rows"]:
                             mask[y0:y1, :] = self._row_mask(t, segs, pad_ends=True)[None, :]
-                        op = (dim + (1.0 - dim) * mask[a:b]) * g_alpha
+                        op = (dim + (1.0 - dim) * mask[a:b]) * l_alpha
                         if self.use_rgba:
                             self._blend_rgba_region(lum_buf[ys:ye], a_buf[ys:ye], cov_f, ln["img_s"][a:b], op)
                         elif self.alpha_only:
@@ -914,11 +953,21 @@ class Renderer:
                     else:
                         for row in ln["row_items"]:
                             wlist = row["words"]
+                            if not wlist or t < wlist[0]["start"]:
+                                continue
+
                             cur_w = 0.0
-                            for wi in wlist:
-                                if t >= wi["start"]:
-                                    p_w = ease_in_out_quint((t - wi["start"]) / self.WORD_FADE)
-                                    cur_w += p_w * wi["adv"]
+                            for idx, wi in enumerate(wlist):
+                                if idx == 0:
+                                    cur_w += wi["dw"]
+                                    continue
+                                t_shift = wi["start"] - self.SHIFT_LEAD
+                                if t >= t_shift:
+                                    if self.SHIFT_DUR <= 1e-4:
+                                        p_shift = 1.0
+                                    else:
+                                        p_shift = ease((t - t_shift) / self.SHIFT_DUR)
+                                    cur_w += p_shift * wi["dw"]
                             if cur_w <= 1e-4:
                                 continue
 
@@ -929,21 +978,15 @@ class Renderer:
                             for wi in wlist:
                                 if t < wi["start"]:
                                     continue
-                                raw_p = (t - wi["start"]) / self.WORD_FADE
-                                p_pos = ease_in_out_quint(raw_p)
-                                p_alpha = ease(min(raw_p * 1.35, 1.0))
-                                w_alpha = p_alpha * g_alpha
+                                raw_p = (t - wi["start"]) / max(self.WORD_FADE, 1e-4)
+                                w_alpha = ease(raw_p) * l_alpha
                                 if w_alpha <= 1e-4:
                                     continue
 
-                                dy_f = (1.0 - p_pos) * self.WORD_RISE
-                                dy_i = int(np.floor(dy_f))
-                                dy_frac = dy_f - dy_i
-
                                 wx0_s = wi["x0"] + dx_i
                                 wx1_s = wi["x1"] + dx_i
-                                wy0_s = top + wi["y0"] + dy_i
-                                wy1_s = top + wi["y1"] + dy_i
+                                wy0_s = top + wi["y0"]
+                                wy1_s = top + wi["y1"]
 
                                 wxs, wxe = max(0, wx0_s), min(W, wx1_s)
                                 wys, wye = max(0, wy0_s), min(H, wy1_s)
@@ -953,9 +996,9 @@ class Renderer:
                                 xa, xb = wxs - wx0_s, wxe - wx0_s
                                 wa, wb = wys - wy0_s, wye - wy0_s
 
-                                cov_f = shift_subpix_y(shift_subpix_x(wi["f"], dx_frac), dy_frac)[wa:wb, xa:xb]
+                                cov_f = shift_subpix_x(wi["f"][wa:wb], dx_frac)[:, xa:xb]
                                 if self.use_rgba:
-                                    cov_s = shift_subpix_y(shift_subpix_x(wi["s"], dx_frac), dy_frac)[wa:wb, xa:xb]
+                                    cov_s = shift_subpix_x(wi["s"][wa:wb], dx_frac)[:, xa:xb]
                                     self._blend_rgba_region(
                                         lum_buf[wys:wye, wxs:wxe],
                                         a_buf[wys:wye, wxs:wxe],
