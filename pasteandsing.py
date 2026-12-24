@@ -1075,10 +1075,22 @@ def run_ffmpeg_wait(cmd, cancel=None):
         raise RuntimeError("ffmpeg background error: " + (msg or "unknown error"))
 
 
+def _append_bg_global_fades(ops, dur, fade_dur, bg_fade_in, bg_fade_out):
+    if fade_dur <= 0:
+        return
+    fd = min(fade_dur, dur)
+    if bg_fade_in:
+        ops.append(f"fade=t=in:st=0:d={fd:.3f}")
+    if bg_fade_out:
+        ops.append(f"fade=t=out:st={max(0.0, dur - fd):.3f}:d={fd:.3f}")
+
+
 def prepare_background(ffmpeg, bg_files, W, H, fps, dur, opts, tmp_dir, log=print, cancel=None):
     item_dur = max(0.5, float(opts.get("bg_item_dur") or 5.0))
     fade_mode = opts.get("bg_fade_mode") or "none"
     fade_dur = max(0.0, float(opts.get("bg_fade_dur") or 0.0))
+    bg_fade_in = bool(opts.get("bg_fade_in", False))
+    bg_fade_out = bool(opts.get("bg_fade_out", False))
     crop_mode = opts.get("bg_crop") or "full_center"
     bg_dim = max(0.0, min(95.0, float(opts.get("bg_dim") or 0.0)))
     bg_blur = max(0.0, min(40.0, float(opts.get("bg_blur") or 0.0)))
@@ -1094,7 +1106,9 @@ def prepare_background(ffmpeg, bg_files, W, H, fps, dur, opts, tmp_dir, log=prin
             crop_filter_chain(crop_mode, W, H, "braw", "bcrop"),
         ]
         end_ops = list(post)
-        if fade_mode != "none" and fade_dur > 0:
+        if bg_fade_in or bg_fade_out:
+            _append_bg_global_fades(end_ops, dur, fade_dur, bg_fade_in, bg_fade_out)
+        elif fade_mode != "none" and fade_dur > 0:
             fd = min(fade_dur, dur)
             end_ops.append(f"fade=t=in:st=0:d={fd:.3f}")
         end_ops.append("format=yuv420p")
@@ -1110,7 +1124,9 @@ def prepare_background(ffmpeg, bg_files, W, H, fps, dur, opts, tmp_dir, log=prin
                 crop_filter_chain(crop_mode, W, H, "braw", "bcrop"),
             ]
             end_ops = list(post)
-            if fade_mode != "none" and fade_dur > 0:
+            if bg_fade_in or bg_fade_out:
+                _append_bg_global_fades(end_ops, dur, fade_dur, bg_fade_in, bg_fade_out)
+            elif fade_mode != "none" and fade_dur > 0:
                 fd = min(fade_dur, dur)
                 end_ops.append(f"fade=t=in:st=0:d={fd:.3f}")
             end_ops.append("format=yuv420p")
@@ -1147,9 +1163,13 @@ def prepare_background(ffmpeg, bg_files, W, H, fps, dur, opts, tmp_dir, log=prin
                 ]
                 run_ffmpeg_wait(cmd, cancel=cancel)
                 in_args = ["-stream_loop", "-1", "-i", loop_path]
-                f_chain = [
-                    f"[1:v]fps={fps},trim=duration={dur:.3f},setpts=PTS-STARTPTS,fade=t=in:st=0:d={min(eff_fd, dur):.3f},format=yuv420p[bg]"
-                ]
+                end_ops = [f"fps={fps}", f"trim=duration={dur:.3f}", "setpts=PTS-STARTPTS"]
+                if bg_fade_in or bg_fade_out:
+                    _append_bg_global_fades(end_ops, dur, fade_dur, bg_fade_in, bg_fade_out)
+                else:
+                    end_ops.append(f"fade=t=in:st=0:d={min(eff_fd, dur):.3f}")
+                end_ops.append("format=yuv420p")
+                f_chain = [f"[1:v]{','.join(end_ops)}[bg]"]
                 return in_args, f_chain
 
         eff_vd = f_item / fps
@@ -1170,7 +1190,10 @@ def prepare_background(ffmpeg, bg_files, W, H, fps, dur, opts, tmp_dir, log=prin
         ]
         run_ffmpeg_wait(cmd, cancel=cancel)
         in_args = ["-stream_loop", "-1", "-i", loop_path]
-        f_chain = [f"[1:v]fps={fps},trim=duration={dur:.3f},setpts=PTS-STARTPTS,format=yuv420p[bg]"]
+        end_ops = [f"fps={fps}", f"trim=duration={dur:.3f}", "setpts=PTS-STARTPTS"]
+        _append_bg_global_fades(end_ops, dur, fade_dur, bg_fade_in, bg_fade_out)
+        end_ops.append("format=yuv420p")
+        f_chain = [f"[1:v]{','.join(end_ops)}[bg]"]
         return in_args, f_chain
 
     use_xfade = fade_mode == "crossfade" and fade_dur > 0
@@ -1237,7 +1260,9 @@ def prepare_background(ffmpeg, bg_files, W, H, fps, dur, opts, tmp_dir, log=prin
 
     in_args = ["-stream_loop", "-1", "-i", cycle_path]
     end_ops = [f"fps={fps}", f"trim=duration={dur:.3f}", "setpts=PTS-STARTPTS"]
-    if fade_mode in ("single", "crossfade") and fade_dur > 0:
+    if bg_fade_in or bg_fade_out:
+        _append_bg_global_fades(end_ops, dur, fade_dur, bg_fade_in, bg_fade_out)
+    elif fade_mode in ("single", "crossfade") and fade_dur > 0:
         fd = min(fade_dur, dur)
         end_ops.append(f"fade=t=in:st=0:d={fd:.3f}")
     end_ops.append("format=yuv420p")
@@ -1321,6 +1346,8 @@ def make_video(job, log=print, progress=lambda n, total: None, cancel=None):
     log(f"Rendering {fmt_time(t0)} - {fmt_time(t1)} ({nframes} frames, {fps} fps)")
 
     fade = job.get("fade") or 0.0
+    lyric_fade_in = max(0.0, float(job.get("lyric_fade_in") or 0.0))
+    lyric_fade_out = max(0.0, float(job.get("lyric_fade_out") or 0.0))
     pipe_fmt = "rgba" if r.use_rgba else "gray"
 
     with tempfile.TemporaryDirectory(prefix="pas_") as tmp_dir:
@@ -1332,17 +1359,32 @@ def make_video(job, log=print, progress=lambda n, total: None, cancel=None):
             bg_in, bg_fc = prepare_background(ffmpeg, bg_files, W, H, fps, dur, job, tmp_dir, log=log, cancel=cancel)
             cmd += bg_in
             cmd += ["-ss", f"{t0:.3f}", "-t", f"{dur:.3f}", "-i", job["audio"]]
+            l_fades = []
+            if lyric_fade_in > 0:
+                l_fades.append(f"fade=t=in:st=0:d={min(lyric_fade_in, dur):.3f}:alpha=1")
+            if lyric_fade_out > 0:
+                l_fades.append(f"fade=t=out:st={max(0.0, dur - lyric_fade_out):.3f}:d={min(lyric_fade_out, dur):.3f}:alpha=1")
+            l_fade_str = ("," + ",".join(l_fades)) if l_fades else ""
             if r.use_rgba:
-                bg_fc.append("[bg][0:v]overlay=0:0:shortest=1:format=auto[vout]")
+                bg_fc.append(f"[0:v]format=rgba{l_fade_str}[lrgba]")
+                bg_fc.append("[bg][lrgba]overlay=0:0:shortest=1:format=auto[vout]")
             else:
                 fg_col = "white" if job["dark"] else "black"
                 bg_fc.append(f"color=c={fg_col}:s={W}x{H}:r={fps}:d={dur + 0.5:.3f},format=rgba[fgcol]")
                 bg_fc.append("[0:v]format=gray[lmask]")
-                bg_fc.append("[fgcol][lmask]alphamerge[lrgba]")
+                bg_fc.append(f"[fgcol][lmask]alphamerge{l_fade_str}[lrgba]")
                 bg_fc.append("[bg][lrgba]overlay=0:0:shortest=1:format=auto[vout]")
             cmd += ["-filter_complex", ";".join(bg_fc), "-map", "[vout]", "-map", "2:a"]
         else:
             cmd += ["-ss", f"{t0:.3f}", "-t", f"{dur:.3f}", "-i", job["audio"], "-map", "0:v", "-map", "1:a"]
+            l_fades = []
+            bg_col = "black" if job["dark"] else "white"
+            if lyric_fade_in > 0:
+                l_fades.append(f"fade=t=in:st=0:d={min(lyric_fade_in, dur):.3f}:color={bg_col}")
+            if lyric_fade_out > 0:
+                l_fades.append(f"fade=t=out:st={max(0.0, dur - lyric_fade_out):.3f}:d={min(lyric_fade_out, dur):.3f}:color={bg_col}")
+            if l_fades:
+                cmd += ["-vf", ",".join(l_fades)]
 
         if fade > 0:
             cmd += ["-af", f"afade=t=out:st={max(0.0, dur - fade):.3f}:d={fade:.3f}"]
@@ -1404,8 +1446,8 @@ def run_gui():
         def __init__(self, root):
             self.root = root
             root.title(APP_TITLE)
-            root.geometry("960x820")
-            root.minsize(820, 720)
+            root.geometry("960x850")
+            root.minsize(820, 750)
             self.q = queue.Queue()
             self.cancel = threading.Event()
             self.worker = None
@@ -1426,12 +1468,16 @@ def run_gui():
             self.tail_on = tk.BooleanVar(value=False)
             self.tail_var = tk.StringVar(value="3")
             self.fade_var = tk.StringVar(value="0")
+            self.lyric_fade_in_var = tk.StringVar(value="0")
+            self.lyric_fade_out_var = tk.StringVar(value="0")
             self.t0_var = tk.StringVar()
             self.t1_var = tk.StringVar()
 
             self.bg_item_dur_var = tk.StringVar(value="5")
             self.bg_fade_var = tk.StringVar(value=list(BG_FADES)[1])
             self.bg_fade_dur_var = tk.StringVar(value="0.8")
+            self.bg_fade_in_var = tk.BooleanVar(value=False)
+            self.bg_fade_out_var = tk.BooleanVar(value=False)
             self.bg_crop_var = tk.StringVar(value=list(BG_CROPS)[0])
             self.bg_dim_var = tk.StringVar(value="0")
             self.bg_blur_var = tk.StringVar(value="0")
@@ -1522,6 +1568,13 @@ def run_gui():
             ttk.Entry(rf, textvariable=self.t1_var, width=7).pack(side="left", padx=4)
             ttk.Label(rf, text="(blank = full)").pack(side="left")
 
+            lf = ttk.Frame(op)
+            lf.grid(row=6, column=0, columnspan=6, sticky="w", pady=(2, 0))
+            ttk.Label(lf, text="Lyric fade in (sec)").pack(side="left")
+            ttk.Entry(lf, textvariable=self.lyric_fade_in_var, width=7).pack(side="left", padx=(6, 16))
+            ttk.Label(lf, text="Lyric fade out (sec)").pack(side="left")
+            ttk.Entry(lf, textvariable=self.lyric_fade_out_var, width=7).pack(side="left", padx=(6, 0))
+
             r += 1
             bgf = ttk.LabelFrame(frm, text="Custom Background (optional; Theme controls text color only when media is added)", padding=8)
             bgf.grid(row=r, column=0, columnspan=3, sticky="ew", pady=(8, 0))
@@ -1579,6 +1632,17 @@ def run_gui():
             ttk.Label(bg_opts2, text="Outline color").pack(side="left")
             self.cb_outline_col = ttk.Combobox(bg_opts2, textvariable=self.outline_col_var, values=list(OUTLINE_COLORS), state="readonly", width=16)
             self.cb_outline_col.pack(side="left", padx=4)
+
+            bg_opts3 = ttk.Frame(bgf)
+            bg_opts3.grid(row=3, column=0, sticky="w", pady=(4, 0))
+            self.chk_bg_fade_in = ttk.Checkbutton(
+                bg_opts3, text="Background fade in", variable=self.bg_fade_in_var, command=self._refresh_bg_state
+            )
+            self.chk_bg_fade_in.pack(side="left", padx=(0, 16))
+            self.chk_bg_fade_out = ttk.Checkbutton(
+                bg_opts3, text="Background fade out", variable=self.bg_fade_out_var, command=self._refresh_bg_state
+            )
+            self.chk_bg_fade_out.pack(side="left")
 
             r += 1
             ttk.Label(frm, text="Save to").grid(row=r, column=0, sticky="w", pady=(8, 0))
@@ -1667,7 +1731,7 @@ def run_gui():
         def _refresh_bg_state(self):
             has_bg = len(self.bg_files) > 0
             multi = len(self.bg_files) > 1
-            fade_on = BG_FADES[self.bg_fade_var.get()] != "none"
+            fade_on = BG_FADES[self.bg_fade_var.get()] != "none" or self.bg_fade_in_var.get() or self.bg_fade_out_var.get()
             self.lbl_theme.configure(text="Text color" if has_bg else "Theme")
             st = "normal" if has_bg else "disabled"
             st_cb = "readonly" if has_bg else "disabled"
@@ -1679,6 +1743,8 @@ def run_gui():
                 self.ent_bg_dim,
                 self.ent_bg_blur,
                 self.ent_outline_px,
+                self.chk_bg_fade_in,
+                self.chk_bg_fade_out,
             ):
                 w.configure(state=st)
             self.ent_bg_item.configure(state="normal" if multi else "disabled")
@@ -1845,12 +1911,16 @@ def run_gui():
                     "censor": self.censor_var.get(),
                     "tail": self.num(self.tail_var.get(), 3.0, "stop delay") if self.tail_on.get() else None,
                     "fade": self.num(self.fade_var.get(), 0.0, "fade-out"),
+                    "lyric_fade_in": self.num(self.lyric_fade_in_var.get(), 0.0, "lyric fade-in"),
+                    "lyric_fade_out": self.num(self.lyric_fade_out_var.get(), 0.0, "lyric fade-out"),
                     "t0": self.num(self.t0_var.get(), None, "start time"),
                     "t1": self.num(self.t1_var.get(), None, "end time"),
                     "bg_files": list(self.bg_files),
                     "bg_item_dur": self.num(self.bg_item_dur_var.get(), 5.0, "seconds per item"),
                     "bg_fade_mode": BG_FADES[self.bg_fade_var.get()],
                     "bg_fade_dur": self.num(self.bg_fade_dur_var.get(), 0.8, "background fade duration"),
+                    "bg_fade_in": self.bg_fade_in_var.get(),
+                    "bg_fade_out": self.bg_fade_out_var.get(),
                     "bg_crop": BG_CROPS[self.bg_crop_var.get()],
                     "bg_dim": self.num(self.bg_dim_var.get(), 0.0, "background dim"),
                     "bg_blur": self.num(self.bg_blur_var.get(), 0.0, "background blur"),
@@ -1944,12 +2014,16 @@ def run_cli(argv):
     ap.add_argument("--censor", action="store_true")
     ap.add_argument("--tail", type=float, default=None)
     ap.add_argument("--fade", type=float, default=0.0)
+    ap.add_argument("--lyric-fade-in", type=float, default=0.0)
+    ap.add_argument("--lyric-fade-out", type=float, default=0.0)
     ap.add_argument("--t0", type=float, default=None)
     ap.add_argument("--t1", type=float, default=None)
     ap.add_argument("--bg", action="append", default=[])
     ap.add_argument("--bg-duration", type=float, default=5.0)
     ap.add_argument("--bg-fade", choices=["none", "single", "multiple", "crossfade"], default="single")
     ap.add_argument("--bg-fade-dur", type=float, default=0.8)
+    ap.add_argument("--bg-fade-in", action="store_true")
+    ap.add_argument("--bg-fade-out", action="store_true")
     ap.add_argument("--bg-crop", choices=["full_center", "full_top", "full_bottom", "fit", "fit_blur", "stretch"], default="full_center")
     ap.add_argument("--bg-dim", type=float, default=0.0)
     ap.add_argument("--bg-blur", type=float, default=0.0)
@@ -1972,12 +2046,16 @@ def run_cli(argv):
         "censor": a.censor,
         "tail": a.tail,
         "fade": a.fade,
+        "lyric_fade_in": a.lyric_fade_in,
+        "lyric_fade_out": a.lyric_fade_out,
         "t0": a.t0,
         "t1": a.t1,
         "bg_files": a.bg,
         "bg_item_dur": a.bg_duration,
         "bg_fade_mode": a.bg_fade,
         "bg_fade_dur": a.bg_fade_dur,
+        "bg_fade_in": a.bg_fade_in,
+        "bg_fade_out": a.bg_fade_out,
         "bg_crop": a.bg_crop,
         "bg_dim": a.bg_dim,
         "bg_blur": a.bg_blur,
