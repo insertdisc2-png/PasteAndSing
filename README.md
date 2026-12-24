@@ -1,4 +1,4 @@
-<img width="1280" height="320" alt="PAS Banner" src="https://github.com/user-attachments/assets/04ba97c3-0fd2-492f-aef3-1a74eded092e" />
+<img width="1280" height="320" alt="PAS Banner (Cooler)" src="https://github.com/user-attachments/assets/5e7cb15d-2e6e-4473-89d9-3470196057c4" />
 
 # PasteAndSing
 
